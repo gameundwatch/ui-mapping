@@ -62,6 +62,9 @@ button { font: inherit; color: inherit; }
 .switch input:checked ~ * { color: var(--ink); }
 .switch input:focus-visible + .track { outline: 2px solid var(--focus); outline-offset: 2px; }
 .edge.gone { display: none; }
+.theme-pick { display: flex; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); }
+.theme-pick button { padding: 3px 10px; border: 0; border-radius: 5px; background: transparent; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.theme-pick button[aria-pressed="true"] { background: var(--ink); color: var(--card); }
 .vars { display: grid; gap: 10px; }
 .var-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .var-name { display: grid; gap: 2px; min-width: 0; }
@@ -90,7 +93,7 @@ main { position: relative; flex: 1; min-height: 0; }
 #edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 
 /* nodes */
-.node { position: absolute; width: max-content; background: var(--card); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; transition: opacity .15s; }
+.node { position: absolute; width: max-content; background: var(--card); border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
 .node:hover { border-color: var(--muted); }
 .node .head { display: flex; align-items: center; gap: 6px; padding: 7px 10px 0; }
 .chip { font: 600 9.5px/1 var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
@@ -137,12 +140,19 @@ main { position: relative; flex: 1; min-height: 0; }
 .slot.skel { border: 0; min-height: 22px; justify-content: center; background: repeating-linear-gradient(-45deg, var(--skel) 0 5px, transparent 5px 9px); color: var(--muted); font-size: 10.5px; }
 .node.sel { box-shadow: 0 0 0 2px var(--focus); }
 .node.dim { opacity: .25; }
+/* C-8 focus: the clicked card and its neighbours stay; the rest turn translucent (no blur, no motion) */
+#world.focusing #edges { z-index: 1; }
+#world.focusing .node.front { z-index: 2; }
+.node.back { opacity: .25; pointer-events: none; }
+/* C-2: without focus, the parts inside a card take no hover (the card alone reacts) */
+#world:not(.focusing) .w-child, #world:not(.focusing) .slot, #world:not(.focusing) [data-ref] { pointer-events: none; }
+/* C-8: with focus, only the focused card's parts take hover and clicks (an explicit pointer-events on a part beats its card's none) */
+#world.focusing .node:not(.sel) .w-child, #world.focusing .node:not(.sel) .slot, #world.focusing .node:not(.sel) [data-ref] { pointer-events: none; }
 
 /* edges */
 .region-label { font: 600 13px var(--f-mono); letter-spacing: .06em; fill: var(--muted); }
 .region-divider { stroke: var(--muted); stroke-opacity: .55; stroke-width: 2; stroke-dasharray: 2 6; fill: none; }
-.edge path { fill: none; stroke-width: 1.6; transition: stroke-width .15s; }
-.edge { transition: opacity .15s; }
+.edge path { fill: none; stroke-width: 1.6; }
 .t-navigate path { stroke: var(--nav); stroke-width: 2; }
 .t-contains path { stroke: var(--contains); stroke-dasharray: 5 4; }
 .t-extends path { stroke: var(--extends); stroke-width: 2.2; }
@@ -195,6 +205,11 @@ main { position: relative; flex: 1; min-height: 0; }
 <header class="bar">
   <div class="brand"><span class="tag">ui-map</span><h1 id="map-name"></h1></div>
   <label class="switch"><input type="checkbox" id="show-all"><span class="track" aria-hidden="true"></span>すべての要素を表示</label>
+  <div class="theme-pick" role="group" aria-label="配色">
+    <button type="button" data-theme-choice="auto" aria-pressed="true">自動</button>
+    <button type="button" data-theme-choice="light" aria-pressed="false">ライト</button>
+    <button type="button" data-theme-choice="dark" aria-pressed="false">ダーク</button>
+  </div>
   <span class="meta" id="map-meta"></span>
   <nav class="legend" id="legend" aria-label="エッジ種別の表示切り替え"></nav>
 </header>
@@ -389,8 +404,21 @@ main { position: relative; flex: 1; min-height: 0; }
         else if (b.role !== "child") sv.append(s("rect", { class: "w-button deep", x: x, y: y, width: w, height: hh, rx: Math.min((b.r || 0) * k, hh / 2) }));
         return;
       }
-      if (b.role === "icon") { // R-15: vectorized glyph
+      if (b.role === "icon") { // R-15: vectorized glyph / R-22: mask SVG
         var gl = GLYPHS[b.glyph];
+        if (gl && gl.svg) {
+          var ms = s("svg", { x: x, y: y, width: w, height: hh, viewBox: gl.viewBox, preserveAspectRatio: "xMidYMid meet" });
+          ms.innerHTML = gl.svg; // sanitized at capture time
+          // a mask only uses the shape: every painted part takes the element's color
+          var mc = (b.icon && b.icon.fg) || "currentColor";
+          ms.querySelectorAll("*").forEach(function (el2) {
+            if (el2.getAttribute("fill") !== "none") el2.setAttribute("fill", mc);
+            if (el2.getAttribute("stroke") && el2.getAttribute("stroke") !== "none") el2.setAttribute("stroke", mc);
+          });
+          ms.setAttribute("fill", mc);
+          sv.append(ms);
+          return;
+        }
         if (gl && gl.d) {
           var sc2 = ((b.icon && b.icon.fs) || 14) * k / 1000, bb = gl.bbox;
           var tx2 = x + w / 2 - ((bb[0] + bb[2]) / 2) * sc2, ty2 = y + hh / 2 - ((bb[1] + bb[3]) / 2) * sc2;
@@ -823,16 +851,28 @@ main { position: relative; flex: 1; min-height: 0; }
   /* selection + panel */
   var selected = null;
   // C-6: selecting never moves the view; only the user's own pan/zoom does
+  // C-8: focus changes only the look; cards keep their places and the view stays
   function select(id) {
     selected = id;
+    world.classList.toggle("focusing", !!id);
+    highlight(id);
+    renderPanel(id);
+  }
+  // the focus look (ring, related cards and edges lit, the rest dimmed); hovering a card shows it too
+  function highlight(id) {
     var rel = new Set(), inc = new Set();
     if (id) {
       rel.add(id);
       edges.forEach(function (e) { if (e.from === id || e.to === id) { inc.add(e.i); rel.add(e.from); rel.add(e.to); } });
     }
-    nodeEl.forEach(function (el, nid) { el.classList.toggle("sel", nid === id); el.classList.toggle("dim", !!id && !rel.has(nid)); });
+    var focus = !!selected && id === selected;
+    nodeEl.forEach(function (el, nid) {
+      el.classList.toggle("sel", nid === id);
+      el.classList.toggle("dim", !focus && !!id && !rel.has(nid));
+      el.classList.toggle("back", focus && !rel.has(nid));
+      el.classList.toggle("front", focus && rel.has(nid));
+    });
     edgeEls.forEach(function (g, i) { g.classList.toggle("hl", inc.has(i)); g.classList.toggle("dim", !!id && !inc.has(i)); });
-    renderPanel(id);
   }
 
   function section(title, body) {
@@ -859,14 +899,14 @@ main { position: relative; flex: 1; min-height: 0; }
           h("li", { text: "タイトルはコード上の名前を <名前> で、ページは URL で示します。Component はコードのコンポーネント、Element（破線）はその中のボタンや入れ物です。" }),
           h("li", { text: "並びはコードの親子と順序のままです。子は親の右の列に、コードに書かれた順で上から並びます。" }),
           h("li", { text: "ページは外形と、直下のコンポーネントの枠だけを描きます。" }),
-          h("li", { text: "カード自身と直下の子は実物の文字・アイコン・色で描き、孫より深い部分は灰色のスケルトンで描きます。子の範囲と名前は、マウスを乗せると出ます。" }),
+          h("li", { text: "カード自身と直下の子は実物の文字・アイコン・色で描き、孫より深い部分は灰色のスケルトンで描きます。子の範囲と名前は、カードをクリックしてフォーカスしたあと、マウスを乗せると出ます。" }),
           h("li", { text: "状態タブのあるカードは、操作の前（初期表示）と後の見た目を切り替えて比べられます。" }),
           h("li", { text: "矢印の中ほどの数字は、その子が親の中にいくつあるかを示します。" }),
           h("li", { text: "shared の付いたノードは複数の親から参照される共通部品です。" }))),
         section("操作", h("ul", {},
-          h("li", { text: "カードか、カード内の枠をクリックすると、関係と詳細を表示します。" }),
+          h("li", { text: "カードにマウスを乗せると関係を強調します。クリックするとフォーカスし、隣接するカード以外が半透明になります。フォーカス中は、そのカードの中の枠もクリックできます。" }),
           h("li", { text: "ドラッグかスクロールで移動し、⌘/Ctrl+スクロールかピンチで拡大縮小します。" }),
-          h("li", { text: "上の凡例を押すと、その種類の線を隠せます。Esc で選択を解除します。" }))));
+          h("li", { text: "上の凡例を押すと、その種類の線を隠せます。Esc か何もない所のクリックでフォーカスを解除します。" }))));
       return;
     }
     var n = byId.get(id);
@@ -1015,6 +1055,17 @@ main { position: relative; flex: 1; min-height: 0; }
       stage.classList.remove("dragging");
     }
   }
+  // hover: the card under the pointer gets the focus look; leaving it returns to the selection
+  var hovered = null;
+  stage.addEventListener("pointerover", function (e) {
+    if ((down && down.moved) || selected) return; // with focus, hover belongs to the parts inside the cards
+    var node = e.target.closest && e.target.closest(".node");
+    var id = node ? node.getAttribute("data-id") : null;
+    if (id === hovered) return;
+    hovered = id;
+    highlight(id || selected);
+  });
+  stage.addEventListener("pointerleave", function () { hovered = null; highlight(selected); });
   stage.addEventListener("pointerup", endPointer);
   stage.addEventListener("pointercancel", endPointer);
   stage.addEventListener("wheel", function (e) {
@@ -1035,6 +1086,25 @@ main { position: relative; flex: 1; min-height: 0; }
     layout(); drawEdges();
     select(selected && isShown(selected) ? selected : null);
   });
+
+  // C-7: color scheme switch (auto follows the OS; light/dark pin it). Remembered per viewer when storage allows.
+  (function () {
+    var root = document.documentElement, KEY = "ui-map-theme";
+    function applyTheme(v) {
+      if (v === "light" || v === "dark") root.setAttribute("data-theme", v); else root.removeAttribute("data-theme");
+      document.querySelectorAll("[data-theme-choice]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-theme-choice") === (v || "auto") ? "true" : "false"); });
+    }
+    var saved = null;
+    try { saved = localStorage.getItem(KEY); } catch (e) { saved = null; }
+    if (saved) applyTheme(saved);
+    document.querySelectorAll("[data-theme-choice]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var v = b.getAttribute("data-theme-choice");
+        applyTheme(v);
+        try { if (v === "auto") localStorage.removeItem(KEY); else localStorage.setItem(KEY, v); } catch (e) { /* storage blocked */ }
+      });
+    });
+  })();
 
   /* boot: measure after fonts settle */
   function boot() { layout(); drawEdges(); select(selected); fit(); }
