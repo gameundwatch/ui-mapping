@@ -1,0 +1,32 @@
+/* Fixture site that mirrors IMG_0435.jpeg. Target of scripts/capture.mjs. */
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.6 system-ui, sans-serif; color: #222; background: #f5f5f2; }
+header.site { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: #23395d; color: #fff; }
+header.site nav { display: flex; gap: 16px; margin-left: auto; }
+header.site a { color: #fff; }
+footer.site { padding: 20px 24px; background: #e4e4de; color: #555; font-size: 13px; }
+.layout { display: grid; grid-template-columns: auto 1fr 220px; gap: 24px; padding: 24px; min-height: 640px; }
+aside.sidebar { width: 200px; background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+aside.sidebar.collapsed { width: 64px; }
+aside.sidebar.collapsed .btn span, aside.sidebar.collapsed .brand-name { display: none; }
+.sidebar-top { display: flex; align-items: center; gap: 8px; }
+.sidebar-toggle { margin-left: auto; border: 0; background: #eee; border-radius: 4px; width: 28px; height: 28px; cursor: pointer; }
+.icon { width: 32px; height: 32px; border-radius: 50%; background: #e86a33; flex: none; }
+.btn { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border: 1px solid #23395d; border-radius: 6px; background: #fff; color: #23395d; font: inherit; cursor: pointer; }
+.btn-ok, .btn-submit { background: #23395d; color: #fff; }
+.btn-delete { border-color: #b3261e; color: #b3261e; }
+.board { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; display: flex; align-items: center; gap: 16px; align-self: start; }
+.board .title { font-size: 20px; font-weight: 700; margin: 0; }
+.board .actions { margin-left: auto; display: flex; gap: 8px; }
+.feed { display: grid; gap: 16px; }
+.card { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 16px; }
+.card img, .thumb { display: block; width: 100%; height: 120px; background: #cfd8e3; border-radius: 4px; }
+main.page { max-width: 760px; margin: 0 auto; padding: 32px 24px; display: grid; gap: 32px; }
+article { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 24px; }
+article h1 { margin-top: 0; }
+article .row, form .row { display: flex; gap: 8px; justify-content: flex-end; }
+form { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 24px; display: grid; gap: 12px; }
+form label { display: grid; gap: 4px; font-size: 13px; color: #555; }
+form input, form textarea, form select { font: inherit; padding: 8px 10px; border: 1px solid #bbb; border-radius: 4px; }
+dialog.delete { border: 0; border-radius: 10px; padding: 24px; width: 360px; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+dialog.delete .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }

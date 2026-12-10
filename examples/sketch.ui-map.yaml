@@ -1,0 +1,104 @@
+# Transcription of IMG_0435.jpeg (hand sketch). Not extracted from real code.
+# Captured from examples/sketch-site (serve it on base_url before running capture).
+version: 2
+name: sketch
+base_url: http://127.0.0.1:4173
+viewport: {w: 1280, h: 800}
+scale: 0.5
+
+# D-20: plain HTML has no framework state; the DOM state that switches the look is the variable
+state_vars:
+  - {name: aside.sidebar.classList.collapsed, initial: false, source: "examples/sketch-site/index.html:7"}
+  - {name: dialog.delete.open,                initial: false, source: "examples/sketch-site/article.html:23"}
+
+nodes:
+  # pages (R-1: real outline + direct child boxes only)
+  - {id: page.index,   kind: page, label: index, url: /index.html}
+  - {id: page.about,   kind: page, label: about, url: /about.html}
+  - {id: page.article, kind: page, label: 記事,  url: /article.html}
+
+  # shared components (D-3, R-4)
+  - {id: comp.header,  kind: component, name: "header.site", label: ヘッダー,   selector: "header", shared: true}
+  - id: comp.sidebar
+    kind: component
+    name: "aside.sidebar"
+    label: サイドバー
+    selector: "aside.sidebar"
+    shared: true
+    states:
+      - id: collapsed
+        label: 折りたたみ
+        set: {aside.sidebar.classList.collapsed: true}
+        actions:
+          - click: ".sidebar-toggle"
+  - {id: comp.footer,  kind: component, name: "footer.site", label: フッター,   selector: "footer", shared: true}
+  - {id: comp.icon,    kind: component, name: "span.icon", label: アイコン,   selector: ".icon", shared: true}
+
+  # board
+  - {id: comp.board, kind: component, name: "div.board", label: ボード,   selector: ".board", capture_on: page.index}
+  - {id: comp.title, kind: component, name: "h2.title", label: タイトル, selector: ".board .title"}
+  - {id: comp.span,  kind: component, name: "span.actions", label: span,     selector: ".board .actions"}
+
+  # button family (R-5)
+  - {id: comp.button,        kind: component, name: ".btn", label: ボタン,     selector: ".btn", shared: true}
+  - {id: comp.button.ok,     kind: component, name: ".btn-ok", label: OK,         selector: ".btn-ok"}
+  - {id: comp.button.cancel, kind: component, name: ".btn-cancel", label: キャンセル, selector: ".btn-cancel"}
+  - {id: comp.button.submit, kind: component, name: ".btn-submit", label: 送出,       selector: ".btn-submit"}
+  - {id: comp.button.delete, kind: component, name: ".btn-delete", label: 削除,       selector: ".btn-delete"}
+
+  # containers using button variants
+  - {id: comp.article, kind: component, name: "article", label: article,  selector: "article"}
+  - {id: comp.form,    kind: component, name: "form", label: フォーム, selector: "form", capture_on: page.article}
+
+  # D-9: visual states live on the component
+  - id: comp.delete-dialog
+    kind: component
+    name: "dialog.delete"
+    label: 削除確認
+    selector: "dialog.delete"
+    capture_on: page.article
+    states:
+      - id: open
+        label: 削除確認 表示
+        set: {dialog.delete.open: true}
+        actions:
+          - click: ".btn-delete"
+    description: 削除ボタン押下で開く確認ダイアログ（スケッチでは詳細不明）
+    test_points:
+      - 削除ボタン押下で確認ダイアログが開く
+
+edges:
+  - {from: page.index, to: page.about,   type: navigate, via: push}
+  - {from: page.index, to: page.article, type: navigate}
+
+  - {from: page.index,   to: comp.sidebar, type: contains}
+  - {from: page.index,   to: comp.board,   type: contains}
+  - {from: page.article, to: comp.header,  type: contains}
+  - {from: page.article, to: comp.article, type: contains}
+  - {from: page.article, to: comp.form,    type: contains}
+  - {from: page.article, to: comp.footer,  type: contains}
+  - {from: page.article, to: comp.delete-dialog, type: contains}
+
+  - {from: comp.sidebar, to: comp.button, type: contains}
+  - {from: comp.sidebar, to: comp.icon,   type: contains}
+
+  - {from: comp.board, to: comp.icon,  type: contains}
+  - {from: comp.board, to: comp.title, type: contains}
+  - {from: comp.board, to: comp.span,  type: contains}
+  - {from: comp.span,  to: comp.button, type: contains}
+
+  - {from: comp.button, to: comp.button.ok,     type: extends}
+  - {from: comp.button, to: comp.button.cancel, type: extends}
+  - {from: comp.button, to: comp.button.submit, type: extends}
+  - {from: comp.button, to: comp.button.delete, type: extends}
+
+  - {from: comp.article, to: comp.button.ok,     type: contains}
+  - {from: comp.article, to: comp.button.cancel, type: contains}
+  - {from: comp.form,    to: comp.button.submit, type: contains}
+  - {from: comp.form,    to: comp.button.delete, type: contains}
+
+  - {from: comp.delete-dialog, to: comp.button.cancel, type: contains}
+  - {from: comp.delete-dialog, to: comp.button.delete, type: contains}
+
+  - {from: comp.sidebar, to: comp.sidebar, type: triggers, via: click, to_state: collapsed}
+  - {from: comp.button.delete, to: comp.delete-dialog, type: triggers, via: click, to_state: open}
