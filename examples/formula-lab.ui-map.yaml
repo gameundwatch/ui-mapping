@@ -1,0 +1,529 @@
+# Extracted by Claude from /Users/airplayr/Develop/formula-lab (commit df96687), frontend/src/**/*.svelte.
+# Hierarchy follows the markup as written (D-14). Element rules: D-15 (atomic), D-16 (containers).
+# Selectors are relative to the parent's scope. Capture against the dev server to verify `source` (D-19):
+#   (cd formula-lab/frontend && pnpm dev) ; node scripts/capture.mjs examples/formula-lab.ui-map.yaml --base-url http://localhost:5173/
+version: 2
+name: formula-lab
+base_url: https://gameundwatch.github.io/formula-lab/
+viewport: {w: 1440, h: 900}
+scale: 0.5
+
+# D-20: state variables in code that switch what is shown
+state_vars:
+  - {name: app.showSnippets,     initial: false,  source: "frontend/src/lib/state.svelte.ts:30"}
+  - {name: app.chain.length,     initial: 0,      source: "frontend/src/lib/state.svelte.ts:17", description: "app.chain（Stage[]）の要素数"}
+  - {name: app.editTarget.kind,  initial: base,   source: "frontend/src/lib/state.svelte.ts:26", description: "'base' | 'stage'。addStage() が 'stage' にする"}
+  - {name: ac.open,              initial: false,  source: "frontend/src/lib/render/autocomplete.svelte.ts:8", description: "Editor ごとの Autocomplete インスタンス"}
+  - {name: ac.index,             initial: 0,      source: "frontend/src/lib/render/autocomplete.svelte.ts:10"}
+  - {name: player.isPlaying,     initial: false,  source: "frontend/src/lib/data/player.svelte.ts:13"}
+  - {name: player.status,        initial: "",     source: "frontend/src/lib/data/player.svelte.ts:15", description: "音声エンジンの状態文。操作で再現する手順がないため未取得"}
+  - {name: focused,              initial: false,  source: "frontend/src/lib/components/Editor.svelte:35"}
+  - {name: stage.isMuted,        initial: false,  source: "frontend/src/lib/components/ChainRow.svelte:42", description: "app.chain[i].isMuted"}
+  - {name: stage.type,           initial: wave,   source: "frontend/src/lib/state.svelte.ts:9", description: "SPACE_CYCLE の順 wave → spectrum → phase"}
+  - {name: enabled.has(1),       initial: false,  source: "frontend/src/lib/components/Legend.svelte:5", description: "初期値 CHORD_ENABLED = {0, 4, 7}"}
+  - {name: app.error,            initial: false,  source: "frontend/src/lib/components/SignalCard.svelte:120", description: "空でなければ #err に表示（真偽は空文字かどうか）"}
+  - {name: editIndex,            initial: -2,     source: "frontend/src/lib/components/SnippetModal.svelte:14", description: "-2 = 一覧のみ、-1 = 追加フォーム、0 以上 = その行を編集"}
+  - {name: formErr,              initial: false,  source: "frontend/src/lib/components/SnippetModal.svelte:18", description: "{#if formErr}（真偽は空文字かどうか）"}
+  - {name: note,                 initial: false,  source: "frontend/src/lib/components/SnippetModal.svelte:19", description: "{#if note}（真偽は空文字かどうか）"}
+  - {name: pendingRestore,       initial: false,  source: "frontend/src/lib/components/SnippetModal.svelte:21", description: "{#if pendingRestore}（null かどうか）"}
+  - {name: picked.length,        initial: 0,      source: "frontend/src/lib/components/SnippetModal.svelte:20"}
+
+nodes:
+  - id: page.index
+    kind: page
+    label: トップ
+    url: ./
+    children:
+      - id: App
+        kind: component
+        name: App
+        label: アプリ本体（#app にマウント）
+        selector: "#app"
+        source: frontend/src/App.svelte:69
+        children:
+          - name: div.wrap
+            selector: ".wrap"
+            source: frontend/src/App.svelte:69
+            children:
+              - name: header
+                selector: "header"
+                source: frontend/src/App.svelte:70
+                children:
+                  - name: div.header-top
+                    selector: ".header-top"
+                    source: frontend/src/App.svelte:71
+                    children:
+                      - name: div.header-title
+                        selector: ".header-title"
+                        source: frontend/src/App.svelte:72
+                        children:
+                          - name: h1
+                            selector: "h1"
+                            source: frontend/src/App.svelte:73
+                            children:
+                              - {name: span.grad, selector: ".grad", source: "frontend/src/App.svelte:73"}
+                          - {name: span.sub, selector: ".sub", source: "frontend/src/App.svelte:74"}
+                      - name: "button#snippetsBtn"
+                        label: Snippets
+                        selector: "#snippetsBtn"
+                        source: frontend/src/App.svelte:76
+                        children:
+                          - {name: i.fa-book, selector: "i"}
+                  - name: div.header-bar
+                    selector: ".header-bar"
+                    source: frontend/src/App.svelte:78
+                    children:
+                      - {name: "input#presetName", label: プリセット名, selector: "#presetName", source: "frontend/src/App.svelte:79"}
+                      - name: div.header-actions
+                        selector: ".header-actions"
+                        source: frontend/src/App.svelte:88
+                        children:
+                          - name: "button[title=Save]"
+                            selector: 'button[title="Save"]'
+                            source: frontend/src/App.svelte:89
+                            children: [{name: i.fa-download, selector: "i"}]
+                          - name: "button[title=Load]"
+                            selector: 'button[title="Load"]'
+                            source: frontend/src/App.svelte:90
+                            children: [{name: i.fa-upload, selector: "i"}]
+                          - name: "button[title=Share]"
+                            selector: 'button[title="Share"]'
+                            source: frontend/src/App.svelte:91
+                            children: [{name: i.fa-link, selector: "i"}]
+                          - {name: "input[type=file]", label: プリセット読込（非表示）, selector: '[data-testid="import-preset"]', source: "frontend/src/App.svelte:92"}
+                          - {name: span.header-sep, selector: ".header-sep", source: "frontend/src/App.svelte:100"}
+                          - name: "button[title=Reseed]"
+                            selector: 'button[title="Reseed"]'
+                            source: frontend/src/App.svelte:101
+                            children: [{name: i.fa-dice, selector: "i"}]
+              - name: div.controls
+                selector: ".controls"
+                source: frontend/src/App.svelte:106
+                children:
+                  - name: "button#play"
+                    label: Play / Stop
+                    selector: "#play"
+                    source: frontend/src/App.svelte:107
+                    states:
+                      - {id: playing, label: 再生中, set: {player.isPlaying: true}, actions: [{click: "#play"}, {wait: 400}]}
+                    children: [{name: i.fa-play, selector: "i"}]
+                  - name: "div.ctl(note)"
+                    selector: ".ctl:has(#note)"
+                    source: frontend/src/App.svelte:116
+                    children:
+                      - {name: label, selector: "label", source: "frontend/src/App.svelte:117"}
+                      - {name: "select#note", selector: "#note", source: "frontend/src/App.svelte:118"}
+                  - name: div.ctl.posrow
+                    selector: ".posrow"
+                    source: frontend/src/App.svelte:126
+                    children:
+                      - {name: label, selector: "label", source: "frontend/src/App.svelte:127"}
+                      - name: div.pos-field
+                        selector: ".pos-field"
+                        source: frontend/src/App.svelte:128
+                        children:
+                          - {name: "input#pos", selector: "#pos", source: "frontend/src/App.svelte:129"}
+                          - {name: "output#posval", selector: "#posval", source: "frontend/src/App.svelte:130"}
+                  - {name: span.audio-status, selector: ".audio-status", when: player.status, source: "frontend/src/App.svelte:133"}
+                  - {name: span.controls-sep, selector: ".controls-sep", source: "frontend/src/App.svelte:134"}
+                  - name: "div.ctl(frames)"
+                    selector: ".ctl:has(#frames)"
+                    source: frontend/src/App.svelte:135
+                    children:
+                      - name: label
+                        selector: "label"
+                        source: frontend/src/App.svelte:136
+                        children: [{name: "span#framecountlbl", selector: "#framecountlbl"}]
+                      - {name: "select#frames", selector: "#frames", source: "frontend/src/App.svelte:137"}
+                  - name: "div.ctl(export)"
+                    selector: ".ctl:has(.export-btns)"
+                    source: frontend/src/App.svelte:145
+                    children:
+                      - {name: span.ctl-label, selector: ".ctl-label", source: "frontend/src/App.svelte:146"}
+                      - name: div.export-btns
+                        selector: ".export-btns"
+                        source: frontend/src/App.svelte:147
+                        children:
+                          - name: "button[Export .wav]"
+                            selector: '[data-testid="export-wav"]'
+                            source: frontend/src/App.svelte:148
+                            children:
+                              - {name: i.fa-wave-square, selector: "i"}
+                              - {name: span.ext, selector: ".ext"}
+                          - name: "button[Export .png]"
+                            selector: '[data-testid="export-png"]'
+                            source: frontend/src/App.svelte:151
+                            children:
+                              - {name: i.fa-image, selector: "i"}
+                              - {name: span.ext, selector: ".ext"}
+              - id: SignalCard
+                kind: component
+                name: SignalCard
+                label: Base と Chain の数式カード
+                selector: ".signal-card"
+                source: frontend/src/lib/components/SignalCard.svelte:70
+                states:
+                  - {id: error, label: 数式エラー, set: {app.error: true}, actions: [{fill: {selector: ".signal-card > .summary-row .struct-ta", value: "sin("}}, {wait: 300}]}
+                children:
+                  - {name: span.section-title, label: Base, selector: ":scope > div:nth-of-type(1) > .section-title", source: "frontend/src/lib/components/SignalCard.svelte:72"}
+                  - name: div.summary-row
+                    selector: ":scope > .summary-row"
+                    source: frontend/src/lib/components/SignalCard.svelte:75
+                    children:
+                      - {name: span.summary-badge, selector: ".summary-badge", source: "frontend/src/lib/components/SignalCard.svelte:77"}
+                      - {ref: Editor}
+                      - {name: span.charcount-overlay, selector: ".charcount-overlay", source: "frontend/src/lib/components/SignalCard.svelte:89"}
+                  - {name: div.card-sep, selector: ".card-sep", source: "frontend/src/lib/components/SignalCard.svelte:94"}
+                  - {name: span.section-title, label: Chain, selector: ":scope > div:nth-of-type(4) > .section-title", source: "frontend/src/lib/components/SignalCard.svelte:97"}
+                  - name: "div#chainList"
+                    selector: "#chainList"
+                    source: frontend/src/lib/components/SignalCard.svelte:100
+                    children:
+                      - {name: div.chain-empty, selector: ".chain-empty", when: "!app.chain.length", source: "frontend/src/lib/components/SignalCard.svelte:102"}
+                      - name: div.chain-conn
+                        label: Base からの接続
+                        selector: ".chain-conn:first-child"
+                        when: app.chain.length
+                        source: frontend/src/lib/components/SignalCard.svelte:104
+                        children:
+                          - {name: i.fa-arrow-down, selector: "i"}
+                          - {name: span.chain-conn-label, selector: ".chain-conn-label"}
+                      - id: DragDropProvider
+                        kind: component
+                        name: DragDropProvider
+                        label: 並べ替えの提供元（DOM を持たない）
+                        when: app.chain.length
+                        dom: false
+                        source: frontend/src/lib/components/SignalCard.svelte:105
+                        children:
+                          - id: ChainRow
+                            kind: component
+                            name: ChainRow
+                            label: Chain の 1 段
+                            selector: ".summary-row"
+                            each: app.chain
+                            source: frontend/src/lib/components/ChainRow.svelte:39
+                            states:
+                              - id: added
+                                label: "+ Stage 後"
+                                set: {app.chain.length: 1, app.editTarget.kind: stage}
+                                actions:
+                                  - click: ".ghost-row"
+                              - id: base-open
+                                label: Base を編集
+                                set: {app.chain.length: 1, app.editTarget.kind: base}
+                                actions: [{click: ".ghost-row"}, {click: ".signal-card > .summary-row .struct-ta"}]
+                              - id: muted
+                                label: Mute
+                                set: {app.chain.length: 1, app.editTarget.kind: stage, stage.isMuted: true}
+                                actions: [{click: ".ghost-row"}, {click: "#chainList .mute"}]
+                              - id: spectrum
+                                label: 種別 spectrum
+                                set: {app.chain.length: 1, app.editTarget.kind: stage, stage.type: spectrum}
+                                actions: [{click: ".ghost-row"}, {click: "#chainList button.summary-badge"}]
+                            children:
+                              - name: span.row-lead
+                                selector: ".row-lead"
+                                source: frontend/src/lib/components/ChainRow.svelte:47
+                                children:
+                                  - name: span.drag-handle
+                                    selector: ".drag-handle"
+                                    source: frontend/src/lib/components/ChainRow.svelte:48
+                                    children: [{name: i.fa-grip-vertical, selector: "i"}]
+                                  - {name: button.summary-badge, selector: "button.summary-badge", source: "frontend/src/lib/components/ChainRow.svelte:53"}
+                              - {ref: Editor}
+                              - name: div.chain-ops
+                                selector: ".chain-ops"
+                                source: frontend/src/lib/components/ChainRow.svelte:70
+                                children:
+                                  - {name: button.mute, selector: ".mute", source: "frontend/src/lib/components/ChainRow.svelte:71"}
+                                  - name: "button.adv-del"
+                                    selector: ".adv-del"
+                                    source: frontend/src/lib/components/ChainRow.svelte:78
+                                    children: [{name: i.fa-xmark, selector: "i"}]
+                          - name: div.chain-conn
+                            label: 段の後の接続
+                            selector: ".summary-row + .chain-conn"
+                            each: app.chain
+                            source: frontend/src/lib/components/SignalCard.svelte:108
+                            children:
+                              - {name: i.fa-arrow-down, selector: "i"}
+                              - {name: span.chain-conn-label, selector: ".chain-conn-label", when: "i === app.chain.length - 1"}
+                  - name: button.ghost-row
+                    label: "+ Stage"
+                    selector: ".ghost-row"
+                    source: frontend/src/lib/components/SignalCard.svelte:114
+                    children:
+                      - {name: span.summary-badge.ghost, selector: ".summary-badge"}
+                      - {name: span.ghost-field, selector: ".ghost-field"}
+                  - {name: "div#err", selector: "#err", source: "frontend/src/lib/components/SignalCard.svelte:120"}
+              - name: div.grid
+                selector: ".grid"
+                source: frontend/src/App.svelte:160
+                children:
+                  - name: div.panel
+                    selector: ".panel:has(#wave)"
+                    source: frontend/src/App.svelte:161
+                    children:
+                      - id: WaveView
+                        kind: component
+                        name: WaveView
+                        label: 波形
+                        selector: ["h2:has(#crest)", "#wave"]
+                        source: frontend/src/lib/components/WaveView.svelte:25
+                        children:
+                          - name: h2
+                            selector: "h2"
+                            children: [{name: "span#crest", selector: "#crest"}]
+                          - {name: "canvas#wave", selector: "canvas"}
+                      - id: TableView
+                        kind: component
+                        name: TableView
+                        label: 全フレーム
+                        selector: ["h2:has(+ #table3d)", "#table3d"]
+                        source: frontend/src/lib/components/TableView.svelte:70
+                        children:
+                          - {name: h2, selector: "h2"}
+                          - {name: "canvas#table3d", selector: "canvas"}
+                  - name: div.panel
+                    selector: ".panel:has(#spec)"
+                    source: frontend/src/App.svelte:165
+                    children:
+                      - id: SpectrumView
+                        kind: component
+                        name: SpectrumView
+                        label: スペクトル
+                        selector: ["h2:has(#zoom)", "#spec"]
+                        source: frontend/src/lib/components/SpectrumView.svelte:25
+                        children:
+                          - name: h2
+                            selector: "h2"
+                            children: [{name: "select#zoom", selector: "#zoom"}]
+                          - {name: "canvas#spec", selector: "canvas"}
+                      - id: PhaseView
+                        kind: component
+                        name: PhaseView
+                        label: 位相
+                        selector: ["h2:has(#phaseinfo)", "#phasec"]
+                        source: frontend/src/lib/components/PhaseView.svelte:26
+                        children:
+                          - name: h2
+                            selector: "h2"
+                            children: [{name: "span#phaseinfo", selector: "#phaseinfo"}]
+                          - {name: "canvas#phasec", selector: "canvas"}
+                      - id: Legend
+                        kind: component
+                        name: Legend
+                        label: 音名の凡例
+                        selector: "#legend"
+                        states:
+                          - {id: key1, label: "C# を点灯", set: {enabled.has(1): true}, actions: [{click: '#legend .key[data-pc="1"]'}]}
+                        source: frontend/src/lib/components/Legend.svelte:22
+                        children:
+                          - {name: button.key, selector: ".key", each: NOTE_NAMES, source: "frontend/src/lib/components/Legend.svelte:24"}
+          - id: SnippetModal
+            kind: component
+            name: SnippetModal
+            label: スニペット辞書
+            selector: ".modal-overlay"
+            when: app.showSnippets
+            source: frontend/src/lib/components/SnippetModal.svelte:178
+            states:
+              - id: open
+                label: Snippets 表示
+                set: {app.showSnippets: true}
+                actions:
+                  - click: "#snippetsBtn"
+              - id: add-form
+                label: 追加フォーム
+                set: {app.showSnippets: true, editIndex: -1}
+                actions: [{click: "#snippetsBtn"}, {click: ".snip-add-btn"}]
+              - id: form-error
+                label: 入力エラー
+                set: {app.showSnippets: true, editIndex: -1, formErr: true}
+                actions: [{click: "#snippetsBtn"}, {click: ".snip-add-btn"}, {click: '[data-testid="snippet-save"]'}]
+              - id: edit-row
+                label: 行を編集
+                set: {app.showSnippets: true, editIndex: 0}
+                actions: [{click: "#snippetsBtn"}, {click: ".snip-row .snip-edit"}]
+              - id: restore-confirm
+                label: 復元の確認
+                set: {app.showSnippets: true, pendingRestore: true}
+                actions: [{click: "#snippetsBtn"}, {click: '[data-testid="snippet-restore"]'}]
+              - id: restored-note
+                label: 復元後の通知
+                set: {app.showSnippets: true, note: true}
+                actions: [{click: "#snippetsBtn"}, {click: '[data-testid="snippet-restore"]'}, {click: '[data-testid="snippet-restore-apply"]'}]
+              - id: filtered
+                label: タグで絞り込み
+                set: {app.showSnippets: true, picked.length: 1}
+                actions: [{click: "#snippetsBtn"}, {click: ".snip-filter .snip-chip"}]
+            children:
+              - name: div.modal
+                selector: ".modal"
+                source: frontend/src/lib/components/SnippetModal.svelte:184
+                children:
+                  - name: div.modal-head
+                    selector: ".modal-head"
+                    source: frontend/src/lib/components/SnippetModal.svelte:185
+                    children:
+                      - {name: "span#snipModalTitle", selector: "#snipModalTitle", source: "frontend/src/lib/components/SnippetModal.svelte:186"}
+                      - name: div.modal-head-actions
+                        selector: ".modal-head-actions"
+                        source: frontend/src/lib/components/SnippetModal.svelte:187
+                        children:
+                          - name: "button[Restore defaults]"
+                            selector: '[data-testid="snippet-restore"]'
+                            source: frontend/src/lib/components/SnippetModal.svelte:188
+                            children: [{name: i.fa-rotate-left, selector: "i"}]
+                          - name: "button[Export]"
+                            selector: '[data-testid="snippet-export"]'
+                            source: frontend/src/lib/components/SnippetModal.svelte:189
+                            children: [{name: i.fa-download, selector: "i"}]
+                          - name: "button[Import]"
+                            selector: ".btn:has(.fa-upload)"
+                            source: frontend/src/lib/components/SnippetModal.svelte:190
+                            children: [{name: i.fa-upload, selector: "i"}]
+                          - {name: "input[type=file]", selector: '[data-testid="snippet-import"]', source: "frontend/src/lib/components/SnippetModal.svelte:191"}
+                          - name: button.modal-close
+                            selector: ".modal-close"
+                            source: frontend/src/lib/components/SnippetModal.svelte:192
+                            children: [{name: i.fa-xmark, selector: "i"}]
+                  - name: "div#snippetsBody"
+                    selector: "#snippetsBody"
+                    source: frontend/src/lib/components/SnippetModal.svelte:195
+                    children:
+                      - {name: div.snip-import-note, selector: ".snip-import-note", when: note, source: "frontend/src/lib/components/SnippetModal.svelte:196"}
+                      - name: div.snip-confirm-actions
+                        selector: ".snip-confirm-actions"
+                        when: pendingRestore
+                        source: frontend/src/lib/components/SnippetModal.svelte:204
+                        children:
+                          - {name: "button[Cancel]", selector: ".btn:not(.primary)"}
+                          - {name: "button[Restore]", selector: '[data-testid="snippet-restore-apply"]'}
+                      - name: button.snip-add-btn
+                        selector: ".snip-add-btn"
+                        when: "editIndex === -2"
+                        source: frontend/src/lib/components/SnippetModal.svelte:212
+                        children: [{name: i.fa-plus, selector: "i"}]
+                      - name: div.snip-form
+                        selector: ".snip-form"
+                        when: "editIndex !== -2"
+                        source: frontend/src/lib/components/SnippetModal.svelte:214
+                        children:
+                          - name: div.snip-field(name)
+                            selector: ".snip-field:has(#snipName)"
+                            source: frontend/src/lib/components/SnippetModal.svelte:215
+                            children:
+                              - {name: label, selector: "label"}
+                              - {name: "input#snipName", selector: "#snipName"}
+                          - name: div.snip-field(tags)
+                            selector: ".snip-field:has(#snipTags)"
+                            source: frontend/src/lib/components/SnippetModal.svelte:219
+                            children:
+                              - {name: label, selector: "label"}
+                              - {name: "input#snipTags", selector: "#snipTags"}
+                          - name: div.snip-field(formula)
+                            selector: ".snip-field:has(#snipInsert)"
+                            source: frontend/src/lib/components/SnippetModal.svelte:223
+                            children:
+                              - {name: label, selector: "label"}
+                              - {name: "input#snipInsert", selector: "#snipInsert"}
+                          - name: div.snip-chips
+                            selector: ".snip-chips"
+                            when: "formTags.length || allTags.length"
+                            source: frontend/src/lib/components/SnippetModal.svelte:229
+                            children:
+                              - {name: span.snip-chip.on, selector: "span.snip-chip", each: formTags}
+                              - {name: button.snip-chip, selector: "button.snip-chip", each: allTags}
+                          - name: div.snip-form-actions
+                            selector: ".snip-form-actions"
+                            source: frontend/src/lib/components/SnippetModal.svelte:237
+                            children:
+                              - {name: "button[Cancel]", selector: ".btn:not(.primary)"}
+                              - {name: "button[Add/Update]", selector: '[data-testid="snippet-save"]'}
+                          - {name: div.snip-form-err, selector: ".snip-form-err", when: formErr, source: "frontend/src/lib/components/SnippetModal.svelte:241"}
+                      - name: div.snip-chips.snip-filter
+                        selector: ".snip-filter"
+                        when: allTags.length
+                        source: frontend/src/lib/components/SnippetModal.svelte:246
+                        children:
+                          - {name: button.snip-chip, selector: ".snip-chip", each: allTags}
+                      - {name: div.modal-empty, selector: ".modal-empty", when: "!shown.length", source: "frontend/src/lib/components/SnippetModal.svelte:254"}
+                      - name: div.snip-row
+                        selector: ".snip-row"
+                        each: shown
+                        source: frontend/src/lib/components/SnippetModal.svelte:260
+                        children:
+                          - name: div.snip-meta
+                            selector: ".snip-meta"
+                            children:
+                              - {name: span.snip-name, selector: ".snip-name"}
+                              - {name: span.snip-row-tags, selector: ".snip-row-tags", when: "tags?.length"}
+                          - {name: code.snip-code, selector: ".snip-code"}
+                          - name: div.snip-row-actions
+                            selector: ".snip-row-actions"
+                            children:
+                              - name: button.snip-edit
+                                selector: ".snip-edit"
+                                children: [{name: i.fa-pen, selector: "i"}]
+                              - name: button.snip-del
+                                selector: ".snip-del"
+                                children: [{name: i.fa-xmark, selector: "i"}]
+
+  - id: Editor
+    kind: component
+    name: Editor
+    label: 数式エディタ（.fx-field と AcPopup の断片）
+    selector: [".fx-field", ".ac-pop"]
+    shared: true
+    states:
+      - {id: focused, label: フォーカス中, set: {focused: true}, actions: [{click: ".signal-card .struct-ta"}]}
+    source: frontend/src/lib/components/Editor.svelte:296
+    children:
+      - name: div.struct-editor
+        selector: ".struct-editor"
+        source: frontend/src/lib/components/Editor.svelte:297
+        children:
+          - {name: div.struct-gutter, selector: ".struct-gutter", when: isOpen, source: "frontend/src/lib/components/Editor.svelte:298"}
+          - name: div.struct-inner
+            selector: ".struct-inner"
+            source: frontend/src/lib/components/Editor.svelte:299
+            children:
+              - {name: div.struct-active-line, selector: ".struct-active-line", when: isOpen, source: "frontend/src/lib/components/Editor.svelte:301"}
+              - {name: pre.struct-pre, selector: ".struct-pre", source: "frontend/src/lib/components/Editor.svelte:306"}
+              - {name: textarea.struct-ta, selector: ".struct-ta", source: "frontend/src/lib/components/Editor.svelte:317"}
+      - id: AcPopup
+        kind: component
+        name: AcPopup
+        label: 補完候補のポップアップ
+        selector: ".ac-pop"
+        when: ac.open
+        source: frontend/src/lib/components/AcPopup.svelte:8
+        states:
+          - id: open
+            label: AcPopup 入力中
+            set: {ac.open: true}
+            actions:
+              - click: ".signal-card .struct-ta"
+              - press: "End"
+              - press: "s"
+              - wait: 300
+          - id: next
+            label: 候補を1つ下へ
+            set: {ac.open: true, ac.index: 1}
+            actions: [{click: ".signal-card .struct-ta"}, {press: "End"}, {press: "s"}, {wait: 300}, {press: "ArrowDown"}]
+        children:
+          - name: li.ac-item
+            selector: ".ac-item"
+            each: ac.items
+            source: frontend/src/lib/components/AcPopup.svelte:10
+            children:
+              - {name: span.ac-kind, selector: ".ac-kind"}
+              - {name: span.ac-name, selector: ".ac-name"}
+              - {name: span.ac-desc, selector: ".ac-desc"}
+
+edges:
+  - {from: "App/div.wrap/header/div.header-top/button-snippetsBtn", to: SnippetModal, type: triggers, via: click, to_state: open}
+  - {from: "SignalCard/button.ghost-row", to: ChainRow, type: triggers, via: click, to_state: added}
+  - {from: "Editor/div.struct-editor/div.struct-inner/textarea.struct-ta", to: AcPopup, type: triggers, via: input, to_state: open}
