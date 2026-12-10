@@ -152,6 +152,24 @@
           "type": "integer",
           "minimum": 0,
           "description": "Milliseconds"
+        },
+        "viewport": {
+          "type": "object",
+          "required": [
+            "w"
+          ],
+          "additionalProperties": false,
+          "description": "D-22: resize the window (responsive layout) and reload",
+          "properties": {
+            "w": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "h": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
         }
       }
     },

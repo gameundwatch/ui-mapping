@@ -45,7 +45,37 @@ async function runAction(page, action) {
   else if (kind === "select") await page.selectOption(arg.selector, arg.value);
   else if (kind === "press") await page.keyboard.press(arg);
   else if (kind === "wait") await page.waitForTimeout(arg);
+  else if (kind === "viewport") { await page.setViewportSize({ width: arg.w, height: arg.h || 800 }); await page.reload({ waitUntil: "load" }); } // D-22
   await page.waitForTimeout(120);
+}
+
+// Runs inside the page, once per load: average color of every background image (R-21). Only colors are kept.
+async function bgImageColors() {
+  if (window.__uiMapBg) return;
+  const urls = new Set();
+  for (const el of document.querySelectorAll("*")) {
+    for (const m of getComputedStyle(el).backgroundImage.matchAll(/url\((?:"([^"]*)"|'([^']*)'|([^)]*))\)/g)) urls.add(m[1] ?? m[2] ?? m[3]);
+  }
+  const out = {};
+  await Promise.all([...urls].slice(0, 60).map((u) => new Promise((done) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      try {
+        const c = document.createElement("canvas"); c.width = c.height = 16;
+        const x = c.getContext("2d"); x.drawImage(img, 0, 0, 16, 16);
+        const d = x.getImageData(0, 0, 16, 16).data;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (let i = 0; i < d.length; i += 4) { if (d[i + 3] < 10) continue; r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+        if (n) out[u] = `rgb(${Math.round(r / n)}, ${Math.round(g / n)}, ${Math.round(b / n)})`;
+      } catch { /* tainted by cross-origin: no color */ }
+      done();
+    };
+    img.onerror = () => done();
+    setTimeout(done, 4000);
+    img.src = u;
+  })));
+  window.__uiMapBg = out;
 }
 
 // Runs inside the page. `chain` = selectors from below the page down to the node (null = no DOM).
@@ -72,8 +102,12 @@ function measure({ chain, isPage, children }) {
   }
   // runtime source location of an element (dev builds only)
   function locOf(el) {
-    const m = el && el.__svelte_meta;
-    return m && m.loc ? { file: m.loc.file, line: m.loc.line } : null;
+    const m = el && el.__svelte_meta; // Svelte 5 dev
+    if (m && m.loc) return { file: m.loc.file, line: m.loc.line };
+    // Vue dev with vite-plugin-vue-tracer (shipped with Nuxt devtools): vnode props -> [file, line, column]
+    const T = globalThis.__vue_tracer__, props = el && el.__vnode && el.__vnode.props;
+    const pos = T && props && T.vnodeToPos.get(props);
+    return pos ? { file: String(pos[0]), line: pos[1] } : null;
   }
   const sameFile = (a, b) => { const x = a.split("/"), y = b.split("/"); const n = Math.min(x.length, y.length); return x.slice(-n).join("/") === y.slice(-n).join("/"); };
   function byLoc(scope, file, line) {
@@ -121,12 +155,42 @@ function measure({ chain, isPage, children }) {
   let W = isPage ? Math.max(document.documentElement.scrollWidth, R.right - R.left) : R.right - R.left;
   let H = isPage ? Math.max(document.documentElement.scrollHeight, R.bottom - R.top) : R.bottom - R.top;
 
+  // R-21: background images count as backgrounds. Their average color (computed once per page load in
+  // bgImageColors, no pixels kept) stands in for the picture; a gradient uses its first color stop.
+  const BG = window.__uiMapBg || {};
+  // first url(...) of a CSS value; a quoted URL may contain the other quote (data:image/svg+xml,...'...')
+  function cssUrl(v) { const m = /url\((?:"([^"]*)"|'([^']*)'|([^)]*))\)/.exec(v || ""); return m ? (m[1] ?? m[2] ?? m[3]) : null; }
+  function imgColor(cs) {
+    const bi = cs.backgroundImage;
+    if (!bi || bi === "none") return null;
+    const u = cssUrl(bi);
+    if (u) return BG[u] || "rgb(96, 96, 96)"; // unreadable image (cross-origin): a neutral dark stand-in
+    const c = /(rgba?\([^)]*\)|#[0-9a-f]{3,8}\b)/i.exec(bi);
+    return c ? c[1] : null;
+  }
+  // a fixed, full-screen layer behind everything (a wallpaper) is what shows through transparent pages
+  const backdrop = (() => {
+    for (const e of document.querySelectorAll("*")) {
+      const cs = getComputedStyle(e);
+      if (cs.position !== "fixed" || (parseInt(cs.zIndex, 10) || 0) >= 0) continue;
+      const r = e.getBoundingClientRect();
+      if (r.width < innerWidth * 0.9 || r.height < innerHeight * 0.9) continue;
+      const c = (cs.backgroundColor && cs.backgroundColor !== "transparent" && !/rgba\(.*,\s*0\)$/.test(cs.backgroundColor)) ? cs.backgroundColor : imgColor(cs);
+      if (c) return c;
+    }
+    return null;
+  })();
   function bgOf(el) {
     for (let e = el; e; e = e.parentElement) {
-      const c = getComputedStyle(e).backgroundColor;
+      if (backdrop && (e === document.body || e === document.documentElement)) return backdrop;
+      const cs = getComputedStyle(e), c = cs.backgroundColor;
+      // a mask icon paints its own background-color through the mask: that is the icon's color, not a backdrop
+      if ([cs.webkitMaskImage, cs.maskImage].some((m) => m && m !== "none")) continue;
       if (c && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c)) return c;
+      const ic = imgColor(cs);
+      if (ic) return ic;
     }
-    return "rgb(255, 255, 255)";
+    return backdrop || "rgb(255, 255, 255)";
   }
   function rel(r) { // not clipped to the root (R-16); the geometry grows to cover everything afterwards
     const w = r.right - r.left, h = r.bottom - r.top;
@@ -141,6 +205,7 @@ function measure({ chain, isPage, children }) {
     if (forText) { o.fg = cs.color; o.fs = parseFloat(cs.fontSize); o.fw = Number(cs.fontWeight) || 400; return o; }
     o.lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.25;
     if (solid(cs.backgroundColor)) o.bg = cs.backgroundColor;
+    else { const ic = imgColor(cs); if (ic) { o.bg = ic; o.bgimg = true; } }
     const bw = parseFloat(cs.borderTopWidth);
     if (bw > 0 && cs.borderTopStyle !== "none" && solid(cs.borderTopColor)) { o.bw = bw; o.bc = cs.borderTopColor; }
     const r = parseFloat(cs.borderTopLeftRadius);
@@ -212,6 +277,11 @@ function measure({ chain, isPage, children }) {
   // R-15: icon-font glyphs (::before content in the Private Use Area or an icon font family)
   function iconOf(el) {
     if (el.children.length || el.textContent.trim()) return null;
+    const cs0 = getComputedStyle(el), mask = [cs0.webkitMaskImage, cs0.maskImage].find((m) => m && m !== "none");
+    const mu = mask && mask !== "none" ? cssUrl(mask) : null;
+    if (mu && (/^data:image\/svg\+xml/.test(mu) || /\.svg(\?|#|$)/.test(mu))) {
+      return { mask: mu, fg: cs0.backgroundColor, fs: parseFloat(cs0.fontSize) };
+    }
     const ps = getComputedStyle(el, "::before"), c = ps.content;
     if (!c || c === "none" || c === "normal") return null;
     const ch = c.replace(/^["']|["']$/g, "");
@@ -287,7 +357,7 @@ function measure({ chain, isPage, children }) {
       }
       const cs = getComputedStyle(node);
       viewportOf(node, cs);
-      const ownBg = cs.backgroundColor && cs.backgroundColor !== "transparent" && !/rgba\(.*,\s*0\)$/.test(cs.backgroundColor);
+      const ownBg = (cs.backgroundColor && cs.backgroundColor !== "transparent" && !/rgba\(.*,\s*0\)$/.test(cs.backgroundColor)) || !!imgColor(cs);
       const border = parseFloat(cs.borderTopWidth) > 0 && cs.borderTopStyle !== "none";
       // a child region's own background and border are part of the real look too
       if (b && (ownBg || border)) boxes.push({ _el: node, ...b, role: "container", depth: depthOf(node), ...styleOf(node) });
@@ -442,6 +512,7 @@ async function main() {
         for (const a of actions) await runAction(page, a);
         if (actions.length) { loaded = null; dirty = true; }
         await collectFontFaces(page, fontFaces);
+        await page.evaluate(bgImageColors);
         geo = await page.evaluate(measure, {
           chain,
           isPage: node.kind === "page",
@@ -503,12 +574,21 @@ async function collectFontFaces(page, store) {
   info.inline.forEach((css, i) => { const key = info.base + "#style" + i; if (!store.has(key)) store.set(key, parse(css, info.base)); });
 }
 
+// keep only drawing elements of an SVG (no scripts, handlers or external references)
+function sanitizeSvg(src) {
+  const vb = /viewBox=["']([^"']+)["']/i.exec(src);
+  let inner = (/<svg[^>]*>([\s\S]*)<\/svg>/i.exec(src) || [, ""])[1];
+  inner = inner.replace(/<(script|foreignObject|style)[\s\S]*?<\/\1>/gi, "").replace(/\son\w+=("[^"]*"|'[^']*')/gi, "").replace(/\s(xlink:)?href=("(?!#)[^"]*"|'(?!#)[^']*')/gi, "");
+  return { svg: inner, viewBox: vb ? vb[1] : "0 0 24 24" };
+}
+
 async function vectorizeGlyphs(out, fontFaces) {
-  const wanted = new Map();
+  const wanted = new Map(), masks = new Map();
   for (const states of Object.values(out.nodes))
     for (const g of Object.values(states))
       for (const b of g.boxes || []) {
         if (b.role !== "icon") continue;
+        if (b.icon.mask) { b.glyph = "mask|" + b.icon.mask; masks.set(b.glyph, b.icon.mask); continue; }
         const key = `${b.icon.family}|${b.icon.weight}|${b.icon.cp.toString(16)}`;
         b.glyph = key;
         wanted.set(key, b.icon);
@@ -530,8 +610,14 @@ async function vectorizeGlyphs(out, fontFaces) {
       glyphs[key] = { d: path.toPathData(1), bbox: [bb.x1, bb.y1, bb.x2, bb.y2].map((v) => Math.round(v * 10) / 10) };
     } catch (e) { glyphs[key] = { error: String(e.message || e) }; }
   }
-  const n = Object.values(glyphs).filter((g) => g.d).length;
-  console.log(`icons (R-15): ${n}/${wanted.size} glyphs vectorized`);
+  for (const [key, url] of masks) { // R-22
+    try {
+      const src = url.startsWith("data:") ? decodeURIComponent(url.replace(/^data:image\/svg\+xml(;charset=[^,;]*)?(;utf8)?,/, "")) : await (await fetch(url)).text();
+      glyphs[key] = sanitizeSvg(src);
+    } catch (e) { glyphs[key] = { error: String(e.message || e) }; }
+  }
+  const n = Object.values(glyphs).filter((g) => g.d || g.svg).length;
+  console.log(`icons (R-15, R-22): ${n}/${wanted.size + masks.size} vectorized (${masks.size} from CSS masks)`);
   return glyphs;
 }
 
