@@ -1,0 +1,432 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ui-map.schema.json",
+  "title": "ui-map",
+  "description": "Structure of UI pages, components and elements extracted from code. Nested children keep the code's hierarchy (D-14). See REQUIREMENTS.md section 3.",
+  "type": "object",
+  "required": [
+    "version",
+    "nodes",
+    "edges"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "name": {
+      "type": "string",
+      "description": "Target application name"
+    },
+    "scale": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 2,
+      "default": 0.5,
+      "description": "D-13: one drawing scale for every card"
+    },
+    "base_url": {
+      "type": "string",
+      "description": "Origin that page.url is resolved against when capturing"
+    },
+    "viewport": {
+      "type": "object",
+      "required": [
+        "w",
+        "h"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "w": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    },
+    "state_vars": {
+      "type": "array",
+      "description": "D-20: state variables in code that switch what is shown",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "initial"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "variable name as written in code (app.showSnippets, ac.open). Plain HTML: DOM state such as dialog.delete.open"
+          },
+          "source": {
+            "type": "string",
+            "description": "path:line of the declaration"
+          },
+          "initial": {
+            "description": "initial value"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.:/-]+$"
+    },
+    "action": {
+      "description": "One step replayed after page load. Exactly one key.",
+      "type": "object",
+      "minProperties": 1,
+      "maxProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "click": {
+          "type": "string",
+          "description": "CSS selector"
+        },
+        "hover": {
+          "type": "string",
+          "description": "CSS selector"
+        },
+        "focus": {
+          "type": "string",
+          "description": "CSS selector"
+        },
+        "fill": {
+          "type": "object",
+          "required": [
+            "selector",
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "selector": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          }
+        },
+        "select": {
+          "type": "object",
+          "required": [
+            "selector",
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "selector": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          }
+        },
+        "press": {
+          "type": "string",
+          "description": "Key name such as Escape or Enter"
+        },
+        "wait": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Milliseconds"
+        }
+      }
+    },
+    "state": {
+      "description": "D-9: a visual state of the node. The first state is the initial one.",
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "label": {
+          "type": "string"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        },
+        "set": {
+          "type": "object",
+          "description": "D-20: assignments to state_vars that this state stands for (a preset)"
+        }
+      }
+    },
+    "node": {
+      "type": "object",
+      "required": [],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id",
+          "description": "Optional on nested nodes: defaults to <parent id>/<name>"
+        },
+        "kind": {
+          "enum": [
+            "page",
+            "component",
+            "element"
+          ],
+          "description": "D-1: element = atomic element or meaningful container in markup (D-15, D-16)"
+        },
+        "label": {
+          "type": "string",
+          "description": "Human-readable name, shown in the detail panel"
+        },
+        "name": {
+          "type": "string",
+          "description": "D-12: name in code, shown as <name>. Component: component name. Element: tag plus #id or .class."
+        },
+        "url": {
+          "type": "string",
+          "description": "D-7: page only. Absolute or relative to base_url."
+        },
+        "selector": {
+          "description": "D-7: CSS selector evaluated inside the first parent's scope. An array binds a fragment (several sibling roots) as one region.",
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "capture_on": {
+          "$ref": "#/$defs/id",
+          "description": "D-11: page id to capture this component on"
+        },
+        "shared": {
+          "type": "boolean",
+          "default": false
+        },
+        "source": {
+          "type": "string",
+          "description": "path[:line[:column]] of the definition. With a dev runtime, used to bind and verify (D-19)"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/state"
+          }
+        },
+        "description": {
+          "type": "string"
+        },
+        "test_points": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "when": {
+          "type": "string",
+          "description": "Condition in code under which the node renders ({#if}, v-if, &&)"
+        },
+        "each": {
+          "type": "string",
+          "description": "Collection the node is repeated over in code ({#each}, map)"
+        },
+        "children": {
+          "type": "array",
+          "description": "D-14: children in source order",
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/node"
+              },
+              {
+                "$ref": "#/$defs/ref"
+              }
+            ]
+          }
+        },
+        "dom": {
+          "type": "boolean",
+          "default": true,
+          "description": "D-18: false for nodes that render no DOM of their own (providers, logic-only components)"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "page"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "id"
+            ],
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "selector"
+                  ]
+                },
+                {
+                  "required": [
+                    "capture_on"
+                  ]
+                },
+                {
+                  "required": [
+                    "name"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "required": [
+              "name"
+            ],
+            "not": {
+              "required": [
+                "url"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "edge": {
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/id"
+        },
+        "to": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "navigate",
+            "contains",
+            "extends",
+            "triggers"
+          ]
+        },
+        "via": {
+          "type": "string",
+          "description": "Mechanism such as push, link, click. navigate/triggers only."
+        },
+        "to_state": {
+          "$ref": "#/$defs/id",
+          "description": "D-10: triggers only"
+        },
+        "when": {
+          "type": "string"
+        },
+        "each": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": [
+                  "contains",
+                  "extends"
+                ]
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "via"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "not": {
+                  "const": "triggers"
+                }
+              }
+            }
+          },
+          "then": {
+            "not": {
+              "required": [
+                "to_state"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "ref": {
+      "type": "object",
+      "required": [
+        "ref"
+      ],
+      "additionalProperties": false,
+      "description": "Reuse of a node defined elsewhere, e.g. a shared component",
+      "properties": {
+        "ref": {
+          "$ref": "#/$defs/id"
+        },
+        "when": {
+          "type": "string"
+        },
+        "each": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

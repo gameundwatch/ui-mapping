@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ui-map.capture.schema.json",
+  "title": "ui-map capture",
+  "description": "Generated real geometry per node and state (P-7). Coordinates are CSS px relative to the node's own box.",
+  "type": "object",
+  "required": [
+    "version",
+    "captured_at",
+    "viewport",
+    "nodes"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 2
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "viewport": {
+      "type": "object",
+      "required": [
+        "w",
+        "h"
+      ],
+      "properties": {
+        "w": {
+          "type": "integer"
+        },
+        "h": {
+          "type": "integer"
+        }
+      }
+    },
+    "nodes": {
+      "description": "node id -> state id -> geometry",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "$ref": "#/$defs/geometry"
+        }
+      }
+    },
+    "glyphs": {
+      "type": "object",
+      "description": "R-15: vectorized icon glyphs keyed by family|weight|codepoint; d = SVG path at em 1000 with baseline y=0",
+      "additionalProperties": {
+        "type": "object"
+      }
+    }
+  },
+  "$defs": {
+    "geometry": {
+      "type": "object",
+      "required": [
+        "w",
+        "h",
+        "boxes"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0
+        },
+        "bg": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string",
+          "description": "page id this was captured on"
+        },
+        "error": {
+          "type": "string",
+          "description": "why capture failed; boxes is then empty"
+        },
+        "boxes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/box"
+          }
+        },
+        "runtime_source": {
+          "type": "string",
+          "description": "D-19: source location reported by the dev runtime for the node's root element"
+        },
+        "source_match": {
+          "type": "boolean",
+          "description": "D-19: runtime_source equals the node's source (file and line)"
+        },
+        "bc": {
+          "type": "string",
+          "description": "border color"
+        },
+        "bw": {
+          "type": "number",
+          "description": "border width px"
+        },
+        "r": {
+          "type": "number",
+          "description": "border radius px"
+        },
+        "ext": {
+          "type": "object",
+          "description": "R-16: extent of everything drawn (x,y may be negative); w/h remain the real size"
+        },
+        "label": {
+          "type": "string",
+          "description": "R-19: tab label of this state"
+        },
+        "actions": {
+          "type": "array",
+          "description": "R-19: actions replayed from page load to reach this state"
+        },
+        "set": {
+          "type": "object",
+          "description": "D-20: state variable assignments of this captured state"
+        }
+      }
+    },
+    "box": {
+      "type": "object",
+      "required": [
+        "x",
+        "y",
+        "w",
+        "h",
+        "role"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number",
+          "minimum": 0
+        },
+        "h": {
+          "type": "number",
+          "minimum": 0
+        },
+        "role": {
+          "enum": [
+            "child",
+            "text",
+            "image",
+            "input",
+            "button",
+            "container",
+            "icon",
+            "viewport"
+          ]
+        },
+        "ref": {
+          "type": "string",
+          "description": "node id when role is child (R-1, R-3)"
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0 = direct child box; larger = deeper skeleton"
+        },
+        "text": {
+          "type": "string",
+          "description": "short visible text, truncated"
+        },
+        "bg": {
+          "type": "string",
+          "description": "background color"
+        },
+        "bc": {
+          "type": "string",
+          "description": "border color"
+        },
+        "bw": {
+          "type": "number",
+          "description": "border width px"
+        },
+        "r": {
+          "type": "number",
+          "description": "border radius px"
+        },
+        "fg": {
+          "type": "string",
+          "description": "text color"
+        },
+        "fs": {
+          "type": "number",
+          "description": "font size px"
+        },
+        "fw": {
+          "type": "number",
+          "description": "font weight"
+        },
+        "multiline": {
+          "type": "boolean"
+        },
+        "icon": {
+          "type": "object",
+          "description": "R-15: icon glyph source (code point, font family, weight, color, size)"
+        },
+        "glyph": {
+          "type": "string",
+          "description": "key into top-level glyphs"
+        },
+        "lh": {
+          "type": "number",
+          "description": "line height px"
+        },
+        "sw": {
+          "type": "number",
+          "description": "viewport: scroll width"
+        },
+        "sh": {
+          "type": "number",
+          "description": "viewport: scroll height"
+        }
+      }
+    }
+  }
+}
