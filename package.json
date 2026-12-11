@@ -1,0 +1,14 @@
+{
+  "name": "ui-mapping",
+  "private": true,
+  "type": "module",
+  "description": "Capture real UI geometry for ui-map (P-6). Uses the locally installed Google Chrome.",
+  "scripts": {
+    "capture": "node scripts/capture.mjs"
+  },
+  "dependencies": {
+    "js-yaml": "4.1.0",
+    "opentype.js": "1.3.4",
+    "playwright-core": "1.48.2"
+  }
+}

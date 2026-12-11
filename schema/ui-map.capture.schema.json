@@ -225,6 +225,10 @@
         "sh": {
           "type": "number",
           "description": "viewport: scroll height"
+        },
+        "bgimg": {
+          "type": "boolean",
+          "description": "R-21: bg stands for a background image (its average color)"
         }
       }
     }
