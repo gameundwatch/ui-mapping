@@ -8,7 +8,7 @@ description: >-
   "画面遷移図", "テストのチェックリストや説明書の土台", "ui-mapping", or when someone needs a reviewable map
   of what a frontend actually contains. Not for designing new UI or for non-visual architecture diagrams.
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
 ---
 
 # ui-mapping
@@ -38,6 +38,10 @@ flowchart LR
 | 3 検証 | `python3 scripts/validate.py` | エラー一覧 |
 | 4 ビルド | `python3 scripts/build.py` | `<name>.ui-map.html`（自己完結の 1 ファイル: P-5） |
 | 5 確認 | Claude | スクリーンショット 1 枚と、取得失敗の内訳 |
+
+## 置き場所
+
+利用者が置き場所を指定しないとき、`<name>.ui-map.yaml` はセッションの一時領域（scratchpad）に書く（P-10）。`capture.mjs` と `build.py` は YAML の隣に出力するので、3 つとも同じ場所にそろう。HTML は絶対パスで渡し、一時領域は消えうることを一言添える。
 
 ## 準備
 
