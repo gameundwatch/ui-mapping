@@ -7,6 +7,8 @@ description: >-
   the look is captured from the running UI. Use for "UIマップを作って", "画面とコンポーネントの関係を図にして",
   "画面遷移図", "テストのチェックリストや説明書の土台", "ui-mapping", or when someone needs a reviewable map
   of what a frontend actually contains. Not for designing new UI or for non-visual architecture diagrams.
+metadata:
+  version: "1.1.0"
 ---
 
 # ui-mapping
