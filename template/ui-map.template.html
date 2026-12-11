@@ -172,6 +172,10 @@ main { position: relative; flex: 1; min-height: 0; }
 
 /* panel */
 #panel { position: absolute; top: 12px; bottom: 12px; right: max(12px, env(safe-area-inset-right, 0px)); z-index: 3; width: min(320px, calc(100% - 24px)); overflow: auto; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+#panel[hidden] { display: none; }
+#panel .head { display: flex; align-items: center; gap: 6px; }
+#panel .close { margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 5px; background: transparent; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+#panel .close:hover { background: var(--hover); color: var(--ink); }
 #panel h2 { margin: 6px 0 12px; font-size: 18px; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
 #panel h3 { margin: 18px 0 8px; font: 600 10.5px var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
 #panel p, #panel li { font-size: 13px; line-height: 1.65; margin: 0; }
@@ -204,7 +208,7 @@ main { position: relative; flex: 1; min-height: 0; }
 
 <header class="bar">
   <div class="brand"><span class="tag">ui-map</span><h1 id="map-name"></h1></div>
-  <label class="switch"><input type="checkbox" id="show-all"><span class="track" aria-hidden="true"></span>すべての要素を表示</label>
+  <label class="switch"><input type="checkbox" id="show-all"><span class="track" aria-hidden="true"></span>すべての要素を表示<span class="meta" id="unshown-count"></span></label>
   <div class="theme-pick" role="group" aria-label="配色">
     <button type="button" data-theme-choice="auto" aria-pressed="true">自動</button>
     <button type="button" data-theme-choice="light" aria-pressed="false">ライト</button>
@@ -297,7 +301,6 @@ main { position: relative; flex: 1; min-height: 0; }
 
   /* header */
   document.getElementById("map-name").textContent = DATA.name || "untitled";
-  document.getElementById("map-meta").textContent = nodes.length + " nodes · " + edges.length + " edges";
   var legend = document.getElementById("legend");
   TYPES.forEach(function (t) {
     var count = edges.filter(function (e) { return e.type === t.key; }).length;
@@ -314,6 +317,10 @@ main { position: relative; flex: 1; min-height: 0; }
   /* nodes: real-geometry wireframes (R-1, R-3, R-6, R-8); uncaptured nodes fall back to slots (R-9) */
   var CAP = (DATA.capture && DATA.capture.nodes) || {};
   var SCALE = typeof DATA.scale === "number" && DATA.scale > 0 ? DATA.scale : 0.5;
+  // C-9: the overview lives in the header line, not in a panel
+  document.getElementById("map-meta").textContent = nodes.length + " nodes · " + edges.length + " edges" +
+    (DATA.capture ? " · " + DATA.capture.viewport.w + "×" + DATA.capture.viewport.h + " · " + Math.round(SCALE * 100) + "%" : "");
+  if (DATA.capture) document.getElementById("map-meta").title = "取得 " + String(DATA.capture.captured_at || "").replace("T", " ").slice(0, 16) + " UTC";
   var stateSel = new Map(), scaleOf = new Map(), wireEl = new Map(), sizeEl = new Map();
   // D-20: state variables and the assignment each captured state stands for
   var VARS = DATA.state_vars || [];
@@ -591,6 +598,7 @@ main { position: relative; flex: 1; min-height: 0; }
   });
   edges.forEach(function (e) { if (e.type === "contains" && e.from !== e.to && !rawParent.has(e.to)) rawParent.set(e.to, e.from); });
   function isShown(id) { return showAll || !unshown.has(id); }
+  if (unshown.size) document.getElementById("unshown-count").textContent = "+" + unshown.size; // C-9: how many the switch reveals
   function shownAncestor(id) { var g2 = new Set(); while (id && !isShown(id) && !g2.has(id)) { g2.add(id); id = rawParent.get(id); } return id; }
   function viewEdges() {
     var out = [];
@@ -883,30 +891,8 @@ main { position: relative; flex: 1; min-height: 0; }
   }
   function renderPanel(id) {
     panel.replaceChildren();
+    panel.hidden = !id; // C-9: no panel until a card is focused; the canvas gets the whole stage
     if (!id) {
-      var count = function (k) { return nodes.filter(function (n) { return n.kind === k; }).length; };
-      panel.append(
-        h("span", { class: "chip", text: "Overview" }),
-        h("h2", { text: DATA.name || "untitled" }),
-        h("div", { class: "stats" },
-          h("div", {}, h("b", { text: String(count("page")) }), h("span", { text: "pages" })),
-          h("div", {}, h("b", { text: String(count("component")) }), h("span", { text: "components" })),
-          h("div", {}, h("b", { text: String(stateCount) }), h("span", { text: "states" }))),
-        h("p", { class: "empty", text: DATA.capture ? "取得 " + String(DATA.capture.captured_at || "").replace("T", " ").slice(0, 16) + " UTC · " + DATA.capture.viewport.w + "×" + DATA.capture.viewport.h + " · 縮尺 " + Math.round(SCALE * 100) + "%" : "見た目は未取得です" }),
-        unshown.size ? h("p", { class: "empty", text: "画面に表示されなかった要素 " + unshown.size + " 件は隠しています。ヘッダーの「すべての要素を表示」で表示できます。" }) : "",
-        section("読み方", h("ul", {},
-          h("li", { text: "カードの中身は、実際の画面から取得した位置と大きさで描いたスケルトンです。縮尺は全カード共通で、右上の数字は実寸（px）です。" }),
-          h("li", { text: "タイトルはコード上の名前を <名前> で、ページは URL で示します。Component はコードのコンポーネント、Element（破線）はその中のボタンや入れ物です。" }),
-          h("li", { text: "並びはコードの親子と順序のままです。子は親の右の列に、コードに書かれた順で上から並びます。" }),
-          h("li", { text: "ページは外形と、直下のコンポーネントの枠だけを描きます。" }),
-          h("li", { text: "カード自身と直下の子は実物の文字・アイコン・色で描き、孫より深い部分は灰色のスケルトンで描きます。子の範囲と名前は、カードをクリックしてフォーカスしたあと、マウスを乗せると出ます。" }),
-          h("li", { text: "状態タブのあるカードは、操作の前（初期表示）と後の見た目を切り替えて比べられます。" }),
-          h("li", { text: "矢印の中ほどの数字は、その子が親の中にいくつあるかを示します。" }),
-          h("li", { text: "shared の付いたノードは複数の親から参照される共通部品です。" }))),
-        section("操作", h("ul", {},
-          h("li", { text: "カードにマウスを乗せると関係を強調します。クリックするとフォーカスし、隣接するカード以外が半透明になります。フォーカス中は、そのカードの中の枠もクリックできます。" }),
-          h("li", { text: "ドラッグかスクロールで移動し、⌘/Ctrl+スクロールかピンチで拡大縮小します。" }),
-          h("li", { text: "上の凡例を押すと、その種類の線を隠せます。Esc か何もない所のクリックでフォーカスを解除します。" }))));
       return;
     }
     var n = byId.get(id);
@@ -969,7 +955,8 @@ main { position: relative; flex: 1; min-height: 0; }
     });
 
     panel.append(
-      h("div", { class: "head" }, h("span", { class: "chip", text: KIND[n.kind] || n.kind }), n.shared ? h("span", { class: "badge", text: "shared" }) : null),
+      h("div", { class: "head" }, h("span", { class: "chip", text: KIND[n.kind] || n.kind }), n.shared ? h("span", { class: "badge", text: "shared" }) : null,
+        h("button", { type: "button", class: "close", "aria-label": "フォーカスを解除", title: "閉じる（Esc）", onclick: function () { select(null); } }, "×")),
       h("h2", { text: label(id) }),
       n.label && n.label !== label(id) ? h("p", { class: "sub", text: n.label }) : null,
       props,
