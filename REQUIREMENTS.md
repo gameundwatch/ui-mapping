@@ -25,6 +25,7 @@
 | v2.15 | クリックでフォーカスし、隣接カード以外をぼかす（C-8）。子要素のホバーはフォーカス中だけ（C-2、R-10）。カードを寄せる動き、トランジション、ぼかし、縮小は、重さとちらつきのため外した |
 | v2.16 | 未フォーカス時は詳細パネルを出さず、Canvas を全面に使う。パネル内の説明文（読み方・操作）を廃し、操作は見た目と挙動で伝える（C-9） |
 | v2.17 | 成果物の既定の置き場所を一時領域にする（P-10） |
+| v2.18 | 取得結果の名前を `.capture.cache.json` にし、git で ignore されていないときに案内する（P-7） |
 
 skill のバージョンは `SKILL.md` の `metadata.version` に SEMVER で書く（参照: [Agent Skills Specification](https://agentskills.io/specification)）。
 MAJOR はデータ形式（スキーマの `version`）の非互換、MINOR は要件の追加・変更、PATCH は要件を変えない修正。リリースごとに `v<版>` のタグを付ける。
@@ -40,7 +41,7 @@ v1 の問題: 関係だけを描いた ER 図と同等で、各コンポーネ�
 | WHO | 構造は Claude がソースを読んで書く。見た目はキャプチャスクリプトが取得する。検証と HTML 生成もスクリプトが担う |
 | WHEN | 未整理・差し替え途中のコードも、その時点の状態のまま受け入れる |
 | WHERE | 構造の抽出はフレームワーク非依存。見た目の取得は当面 Web（動作中の URL）に限る |
-| HOW | `ui-map.yaml`（構造）+ `ui-map.capture.json`（見た目）→ 検証 → HTML へビルド時埋め込み |
+| HOW | `ui-map.yaml`（構造）+ `ui-map.capture.cache.json`（見た目）→ 検証 → HTML へビルド時埋め込み |
 
 ## 2. パイプライン
 
@@ -49,7 +50,7 @@ flowchart LR
   src[Source code] -->|Claude reads per SKILL.md| yaml[ui-map.yaml<br/>structure + selectors + states]
   app[Running Web UI] --> cap[capture<br/>headless browser]
   yaml --> cap
-  cap --> cj[ui-map.capture.json<br/>real geometry per node/state]
+  cap --> cj[ui-map.capture.cache.json<br/>real geometry per node/state]
   yaml --> v[validate]
   cj --> v
   v -->|OK| b[build] --> html[ui-map.html<br/>single file]
@@ -63,7 +64,7 @@ flowchart LR
 | P-4 | スクリプトは見た目の取得・検証・HTML ビルドを担う |
 | P-5 | 成果物は、データをビルド時に埋め込んだ自己完結の HTML 1 ファイル。利用者とのやり取りはこの HTML で行う（YAML や取得結果は中間データで、利用者には見せない）。YAML（＋取得結果）から HTML への変換は `scripts/build.py` が機械的に行う |
 | P-6 | 見た目はヘッドレスブラウザで動作中の Web UI から取得する。Web 以外の取得は対象外（将来拡張） |
-| P-7 | 取得結果は `ui-map.capture.json` に分けて保存する生成物とし、手で編集しない |
+| P-7 | 取得結果は `<name>.ui-map.capture.cache.json` に分けて保存する生成物とし、手で編集しない。再ビルド用のキャッシュとして HTML の生成後も残し、名前の `.cache.` でキャッシュと示す。git 管理に置くかは運用側が決め、skill は `.gitignore` を書き換えない。git の作業ツリーの中で ignore されていないときは、capture の出力で案内する |
 | P-8 | 画像（スクリーンショット・ラスタ）は保存も埋め込みもしない。見た目は位置・大きさ・役割・文字・色・枠線・角丸・文字サイズと、ベクタ化したアイコン（R-15）で再構成する |
 | P-9 | 初期には存在しない祖先（`when` か `each` を持つ）が状態を持つ場合、そのノードは祖先の最初の状態の操作を引き継いで取得する。操作で汚れたブラウザ状態（localStorage 等）は次の取得の前に破棄する |
 | P-10 | 置き場所の指定がないとき、YAML はセッションの一時領域（scratchpad）に置く。取得結果と HTML は YAML の隣にできる。HTML は絶対パスで利用者に渡す。一時領域は再起動などで消えうるので、残したいときは利用者が置き場所を指定する |

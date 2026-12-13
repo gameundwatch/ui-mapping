@@ -8,7 +8,7 @@ description: >-
   "画面遷移図", "テストのチェックリストや説明書の土台", "ui-mapping", or when someone needs a reviewable map
   of what a frontend actually contains. Not for designing new UI or for non-visual architecture diagrams.
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
 ---
 
 # ui-mapping
@@ -23,7 +23,7 @@ metadata:
 ```mermaid
 flowchart LR
   code[ソースコード] -->|1. Claude が読む| yaml[ui-map.yaml<br/>構造・selector・状態]
-  app[動いている UI<br/>dev サーバー推奨] -->|2. capture.mjs| cap[ui-map.capture.json<br/>実寸・色・文字・アイコン]
+  app[動いている UI<br/>dev サーバー推奨] -->|2. capture.mjs| cap[ui-map.capture.cache.json<br/>実寸・色・文字・アイコン]
   yaml --> cap
   yaml -->|3. validate.py| ok{OK?}
   cap --> b[4. build.py]
@@ -34,7 +34,7 @@ flowchart LR
 | 段階 | 担い手 | 成果物 |
 | --- | --- | --- |
 | 1 構造の抽出 | Claude（この文書の規則） | `<name>.ui-map.yaml` |
-| 2 見た目の取得 | `node scripts/capture.mjs` | `<name>.ui-map.capture.json`（生成物。手で直さない: P-7） |
+| 2 見た目の取得 | `node scripts/capture.mjs` | `<name>.ui-map.capture.cache.json`（生成物で再ビルド用のキャッシュ。手で直さない: P-7） |
 | 3 検証 | `python3 scripts/validate.py` | エラー一覧 |
 | 4 ビルド | `python3 scripts/build.py` | `<name>.ui-map.html`（自己完結の 1 ファイル: P-5） |
 | 5 確認 | Claude | スクリーンショット 1 枚と、取得失敗の内訳 |
@@ -42,6 +42,8 @@ flowchart LR
 ## 置き場所
 
 利用者が置き場所を指定しないとき、`<name>.ui-map.yaml` はセッションの一時領域（scratchpad）に書く（P-10）。`capture.mjs` と `build.py` は YAML の隣に出力するので、3 つとも同じ場所にそろう。HTML は絶対パスで渡し、一時領域は消えうることを一言添える。
+
+取得結果を git 管理に置くかは利用者が決める。`.gitignore` は書き換えない。capture の出力に `git (P-7):` の行が出たら、その案内を利用者に 1 行で伝える（P-7）。
 
 ## 準備
 
@@ -128,7 +130,7 @@ state_vars:
 ## 2. 見た目を取得する
 
 ```sh
-node scripts/capture.mjs <map>.ui-map.yaml [--base-url http://localhost:5173/] [-o out.capture.json]
+node scripts/capture.mjs <map>.ui-map.yaml [--base-url http://localhost:5173/] [-o out.capture.cache.json]
 ```
 
 capture が自動で行うこと（設定は不要）:
@@ -148,6 +150,7 @@ capture が自動で行うこと（設定は不要）:
 captured: … (128 ok, 34 failed)
 source check (D-19): 83/83 match        ← 不一致があれば YAML の source を実ファイルで確かめて直す
 icons (R-15): 13/13 glyphs vectorized
+git (P-7): … is a cache and is not ignored; …   ← git の作業ツリーの中で ignore されていないときだけ出る
 ```
 
 `failed` は 1 件ずつ理由を分類する。`node not visible` で `when` が付いているもの、`ancestor not visible`、
@@ -157,7 +160,7 @@ icons (R-15): 13/13 glyphs vectorized
 
 ```sh
 python3 scripts/validate.py <map>.ui-map.yaml
-python3 scripts/build.py <map>.ui-map.yaml        # 隣の <map>.ui-map.capture.json を自動で結合する
+python3 scripts/build.py <map>.ui-map.yaml        # 隣の <map>.ui-map.capture.cache.json を自動で結合する
 ```
 
 validate は、スキーマ違反と、参照切れ（存在しない id / state / page）を報告する。エラーが 0 になるまで YAML を直す。

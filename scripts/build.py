@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build a self-contained ui-map HTML (P-5) from a ui-map YAML/JSON file.
 
-Usage: python3 scripts/build.py <ui-map.yaml> [-c capture.json] [-o out.html]
-Default capture: <input stem>.capture.json next to the input, when it exists (P-7).
+Usage: python3 scripts/build.py <ui-map.yaml> [-c capture.cache.json] [-o out.html]
+Default capture: <input stem>.capture.cache.json next to the input, when it exists (P-7).
 Default output: the input path with its extension replaced by .html.
 """
 import argparse
@@ -62,7 +62,7 @@ def main():
         return 1
     data = normalize(data)  # D-14: nested children -> ordered contains edges
 
-    cap_path = Path(args.capture) if args.capture else Path(re.sub(r"\.(ya?ml|json)$", "", args.src) + ".capture.json")
+    cap_path = Path(args.capture) if args.capture else Path(re.sub(r"\.(ya?ml|json)$", "", args.src) + ".capture.cache.json")
     if cap_path.exists():
         capture = json.loads(cap_path.read_text(encoding="utf-8"))
         problems = capture_errors(data, capture)
