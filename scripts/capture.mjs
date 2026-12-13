@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Capture real geometry of every node/state in a ui-map YAML (REQUIREMENTS.md P-6, P-7, R-1, R-3, R-6).
-// Usage: node scripts/capture.mjs <ui-map.yaml> [-o out.capture.json] [--base-url URL]
+// Usage: node scripts/capture.mjs <ui-map.yaml> [-o out.capture.cache.json] [--base-url URL]
 // Launches the locally installed Google Chrome through playwright-core. No screenshots are taken (P-8).
 // Selectors are resolved inside the first parent's scope, walking down from the page (D-7, D-14).
 // With a dev build that exposes source locations (Svelte 5: element.__svelte_meta), nodes are also bound by
@@ -23,10 +23,10 @@ function parseArgs(argv) {
     else if (!args.src) args.src = a;
   }
   if (!args.src) {
-    console.error("usage: node scripts/capture.mjs <ui-map.yaml> [-o out.capture.json] [--base-url URL]");
+    console.error("usage: node scripts/capture.mjs <ui-map.yaml> [-o out.capture.cache.json] [--base-url URL]");
     process.exit(2);
   }
-  args.out ||= args.src.replace(/\.(ya?ml|json)$/i, "") + ".capture.json";
+  args.out ||= args.src.replace(/\.(ya?ml|json)$/i, "") + ".capture.cache.json";
   return args;
 }
 
@@ -547,6 +547,25 @@ async function main() {
     console.log(`source check (D-19): ${checked - mismatches.length}/${checked} match`);
     for (const m of mismatches) console.log(`  ≠ ${m}`);
   } else console.log("source check (D-19): no runtime source info (production build or unsupported framework)");
+  if (isUnignoredInGit(args.out)) {
+    console.log(`git (P-7): ${args.out} is a cache and is not ignored; add "*.cache.json" to .gitignore unless you want to commit it`);
+  }
+}
+
+// P-7: whether git manages the file and nothing ignores it. Leaves .gitignore alone; outside git, false.
+function isUnignoredInGit(file) {
+  const run = (args) => execFileSync("git", ["-C", path.dirname(path.resolve(file)), ...args], { stdio: "ignore" });
+  try {
+    run(["rev-parse", "--is-inside-work-tree"]);
+  } catch {
+    return false;
+  }
+  try {
+    run(["check-ignore", "-q", path.resolve(file)]);
+    return false;
+  } catch (e) {
+    return e.status === 1;
+  }
 }
 
 // @font-face rules of every stylesheet the page uses (fetched directly, cross-origin sheets cannot be read in-page)
